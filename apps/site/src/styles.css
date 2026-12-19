@@ -1821,7 +1821,6 @@ html[data-theme="light"] .use-case-outcome {
 	letter-spacing: 0.12em;
 	font-weight: 700;
 	color: var(--muted);
-	opacity: 0.7;
 }
 
 .docs-sidebar-link {

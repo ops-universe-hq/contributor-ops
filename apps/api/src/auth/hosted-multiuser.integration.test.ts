@@ -24,6 +24,8 @@ async function freePort(): Promise<number> {
 function fakeSupabase() {
   const state = new Map<string, unknown>();
   const waitlist = new Map<string, Record<string, unknown>>();
+  let healthy = true;
+  let tokenARevoked = false;
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
     const send = (status: number, value: unknown) => {
@@ -32,7 +34,7 @@ function fakeSupabase() {
     };
     const userToken = (req.headers.authorization || "").replace(/^Bearer /, "");
     if (url.pathname === "/auth/v1/user") {
-      const userId = userToken === "token-a" ? ids.a : userToken === "token-b" ? ids.b : null;
+      const userId = userToken === "token-a" && !tokenARevoked ? ids.a : userToken === "token-b" ? ids.b : null;
       return userId ? send(200, { id: userId, email: `${userToken}@example.com`, aud: "authenticated", role: "authenticated" }) :
         send(401, { message: "Invalid token", code: 401 });
     }
@@ -51,7 +53,7 @@ function fakeSupabase() {
         return send(201, []);
       }
     }
-    if (url.pathname === "/rest/v1/users") return send(200, []);
+    if (url.pathname === "/rest/v1/users") return healthy ? send(200, []) : send(503, { message: "simulated unavailable" });
     if (url.pathname === "/rest/v1/subscriptions") {
       const user = takeUserId();
       return send(200, { user_id: user, plan: "free", status: "active", stripe_subscription_id: null });
@@ -71,11 +73,12 @@ function fakeSupabase() {
     }
     return send(404, { code: "TEST_ENDPOINT_MISSING", path: url.pathname });
   });
-  return server;
+  return { server, setHealthy(value: boolean) { healthy = value; }, revokeA() { tokenARevoked = true; } };
 }
 
 test("two real HTTP sessions isolate tenant state and reject mock paid plans and GitHub writes", async () => {
-  const mock = fakeSupabase();
+  const fixture = fakeSupabase();
+  const mock = fixture.server;
   await new Promise<void>(resolve => mock.listen(0, "127.0.0.1", resolve));
   const address = mock.address();
   assert.ok(address && typeof address !== "string");
@@ -83,7 +86,7 @@ test("two real HTTP sessions isolate tenant state and reject mock paid plans and
   const app = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], {
     cwd: apiDir,
     stdio: "ignore",
-    env: { ...process.env, STORAGE_MODE: "supabase", PORT: String(apiPort),
+    env: { ...process.env, NODE_ENV: "test", STORAGE_MODE: "supabase", PORT: String(apiPort),
       API_HOST: "127.0.0.1", SUPABASE_URL: `http://127.0.0.1:${address.port}`,
       SUPABASE_SERVICE_KEY: "local-test-placeholder-not-a-secret",
       GITHUB_TOKEN: "", GH_CONTRIBUTOROPS_TOKEN: "", AUTO_CONTRIBUTE_ENABLED: "false",
@@ -101,7 +104,12 @@ test("two real HTTP sessions isolate tenant state and reject mock paid plans and
       await new Promise(resolve => setTimeout(resolve, 120));
     }
     assert.ok(ready, "Hosted API failed to start");
-    assert.equal((await call("/api/health")).status, 200);
+    const health = await call("/api/health");
+    assert.equal(health.status, 200);
+    const csp = health.headers.get("content-security-policy") || "";
+    assert.ok(csp.split(";").includes(`connect-src 'self' http://127.0.0.1:${address.port}`), csp);
+    assert.ok(csp.includes("script-src 'self'"));
+    assert.ok(!csp.includes("connect-src *"));
     const dbReady = await call("/api/ready");
     assert.equal(dbReady.status, 200);
     assert.deepEqual(await dbReady.json(), { ready: true });
@@ -135,6 +143,7 @@ test("two real HTTP sessions isolate tenant state and reject mock paid plans and
 
     const before = await call("/api/billing","token-a");
     assert.equal(before.status, 200);
+    assert.equal(before.headers.get("cache-control"), "no-store");
     assert.equal(((await before.json()) as {billing:{plan:string}}).billing.plan,"free");
     assert.equal((await call("/api/billing/mock-select-plan","token-a","POST",{plan:"team"})).status, 403);
     const after = await call("/api/billing","token-a");
@@ -144,8 +153,27 @@ test("two real HTTP sessions isolate tenant state and reject mock paid plans and
     const privatePortfolio = await call("/api/portfolio","token-b");
     assert.equal(privatePortfolio.status,200);
     assert.deepEqual(await privatePortfolio.json(), [], "B has no access to A\'s entries");
-    assert.equal((await call("/api/billing")).status,401);
+    const anonymous = await call("/api/billing");
+    assert.equal(anonymous.status,401);
+    assert.equal(anonymous.headers.get("cache-control"), "no-store");
     assert.equal((await call("/api/billing","invalid-token")).status,401);
+    fixture.revokeA();
+    assert.equal((await call("/api/control-mode","token-a")).status,401);
+    assert.equal((await call("/api/control-mode","token-b")).status,200);
+    fixture.setHealthy(false);
+    await new Promise(resolve => setTimeout(resolve, 5100));
+    const failed = await call("/api/ready");
+    assert.equal(failed.status, 503);
+    assert.deepEqual(await failed.json(), { ready: false });
+    assert.equal((await call("/api/health")).status, 200);
+    fixture.setHealthy(true);
+    await new Promise(resolve => setTimeout(resolve, 5100));
+    const restored = await call("/api/ready");
+    assert.equal(restored.status, 200);
+    assert.deepEqual(await restored.json(), { ready: true });
+    const exited = new Promise<number | null>(resolve => app.once("exit", resolve));
+    app.kill("SIGTERM");
+    assert.equal(await exited, 0);
   } finally {
     app.kill("SIGTERM");
     await new Promise<void>(resolve => mock.close(() => resolve()));

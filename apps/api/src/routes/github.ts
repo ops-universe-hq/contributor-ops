@@ -76,6 +76,8 @@ router.post("/github/connect", async (req, res, next) => {
  * The first-party app must finish using its currently authenticated JWT.
  */
 router.get("/github/callback", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
   try {
     if (!isSupabaseMode()) {
       res.status(403).json({ message: "GitHub callback is disabled in demo mode." });

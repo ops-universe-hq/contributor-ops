@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import cors from "cors";
 import express from "express";
-import helmet from "helmet";
+import { browserSecurity } from "./middleware/browser-security.js";
 import { createHttpLogger } from "./middleware/http-logging.js";
 
 import { config } from "./config.js";
@@ -31,7 +31,7 @@ import onboardingRouter from "./routes/onboarding.js";
 const app = express();
 
 // ── Security + observability ────────────────────────────────────────────────
-app.use(helmet());
+app.use(browserSecurity(config.storageMode, config.supabaseUrl));
 app.use(requestId);
 app.use(createHttpLogger(logger));
 
@@ -45,6 +45,7 @@ app.use("/api", standardLimiter);
 // ── Auth middleware ──────────────────────────────────────────────────────────
 app.use("/api", (req, res, next) => {
   if (isPublicApiRequest(req.method, req.path)) return next();
+  res.setHeader("Cache-Control", "no-store");
   void authMiddleware(req, res, () => {
     if (config.storageMode === "supabase") {
       withUserContext(req.userId, next);

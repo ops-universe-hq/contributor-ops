@@ -50,6 +50,9 @@ export function verifyApiStartupPolicy(options: ApiStartupPolicy): void {
   if (options.githubToken) {
     throw new Error("Hosted API refuses process-wide GitHub credentials.");
   }
+  if (options.autoContributeEnabled || options.autoWorkspaceEnabled || options.createDailyIssue) {
+    throw new Error("Hosted API requires all external-write automation flags disabled.");
+  }
   if (Boolean(options.githubClientId) !== Boolean(options.githubClientSecret)) {
     throw new Error("GitHub OAuth client ID and secret must be configured together.");
   }
@@ -60,6 +63,10 @@ export function verifyApiStartupPolicy(options: ApiStartupPolicy): void {
   if (!isHttpsAbsoluteUrl(options.publicAppUrl) ||
       !isHttpsAbsoluteUrl(options.supabaseUrl)) {
     throw new Error("Public hosted mode requires HTTPS API and Supabase URLs.");
+  }
+  if (new URL(options.publicAppUrl).origin !== options.publicAppUrl.replace(/\/$/, "") ||
+      new URL(options.supabaseUrl).origin !== options.supabaseUrl.replace(/\/$/, "")) {
+    throw new Error("Public hosted mode requires bare HTTPS API and Supabase origins.");
   }
   if (!options.allowedOrigins.length ||
       options.allowedOrigins.some(origin => !isHttpsAbsoluteUrl(origin) || new URL(origin).origin !== origin)) {

@@ -58,3 +58,14 @@ test("test-only localhost Supabase contract remains available without production
   };
   assert.doesNotThrow(() => verifyApiStartupPolicy(local));
 });
+
+test("hosted mode rejects automation without a process token and malformed callback origins", () => {
+  for (const flag of ["autoContributeEnabled", "autoWorkspaceEnabled", "createDailyIssue"] as const) {
+    assert.throws(() => verifyApiStartupPolicy({ ...secure, [flag]: true }), /automation flags/);
+  }
+  for (const suffix of ["/wrong", "?redirect=bad", "#fragment"]) {
+    assert.throws(() => verifyApiStartupPolicy({ ...secure, publicAppUrl: secure.publicAppUrl + suffix }), /bare HTTPS/);
+    assert.throws(() => verifyApiStartupPolicy({ ...secure, supabaseUrl: secure.supabaseUrl + suffix }), /bare HTTPS/);
+  }
+  assert.doesNotThrow(() => verifyApiStartupPolicy({ ...secure, allowedOrigins: [secure.publicAppUrl], host: "127.0.0.1" }));
+});

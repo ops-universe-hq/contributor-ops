@@ -63,7 +63,7 @@ export function Try() {
 				</div>
 				<div className="try-command-card">
 					<div className="try-command-title"><SquareTerminal size={18} /> Local terminal</div>
-					<code>{CLONE_COMMAND}</code>
+					<code tabIndex={0} aria-label="Local terminal command">{CLONE_COMMAND}</code>
 					<button type="button" className="button-secondary" onClick={copyCommand}>
 						{copied ? <Check size={15} /> : <Clipboard size={15} />} {copied ? "Copied" : "Copy command"}
 					</button>

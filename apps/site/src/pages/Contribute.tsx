@@ -47,7 +47,7 @@ export function Contribute() {
 				</div>
 				<div className="growth-command-card">
 					<div className="growth-command-title"><Github size={17} /> Local setup</div>
-					<pre><code>{`git clone https://github.com/ops-universe-hq/contributor-ops.git\ncd contributor-ops\nnpm ci\nnpm run dev`}</code></pre>
+					<pre tabIndex={0} aria-label="Local setup commands"><code>{`git clone https://github.com/ops-universe-hq/contributor-ops.git\ncd contributor-ops\nnpm ci\nnpm run dev`}</code></pre>
 					<div className="growth-command-footer">Node.js 22+ · npm 10+ · Before PR: npm run typecheck && npm run build:all</div>
 				</div>
 			</section>

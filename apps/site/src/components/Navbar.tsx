@@ -108,8 +108,8 @@ export function Navbar() {
           <NavLink to="/quality" className="universe-more-link" onClick={() => setMenuOpen(false)}>Quality gates</NavLink>
         </nav>
         <div className="universe-controls">
-          <button type="button" className="universe-search-button" onClick={openSearch} aria-label="Search site (Control or Command K)">
-            <Search size={16} aria-hidden="true" /><span>Search</span><kbd><Command size={11} aria-hidden="true" />K</kbd>
+          <button type="button" className="universe-search-button" onClick={openSearch} aria-label="Search K shortcut" aria-keyshortcuts="Control+K Meta+K">
+            <Search size={16} aria-hidden="true" /><span>{"Search "}</span><kbd aria-hidden="true"><Command size={11} aria-hidden="true" />K</kbd>
           </button>
           <div className="universe-theme-switcher" ref={themeSwitcher} onBlur={event => {
             if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setThemeOpen(false);

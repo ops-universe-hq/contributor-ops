@@ -83,3 +83,27 @@ Do not re-enable Actions, scheduled jobs, GitHub writes or payment features.
   JavaScript page errors, and zero axe WCAG 2/2.1 A/AA violations on the four
   scanned states (dashboard, pricing, portfolio editor, proof of work).
   This is not a full accessibility certification.
+
+## P1/P3/P4 follow-up (2026-12-20 IST)
+
+- Restricted served SPA connection CSP to self and configured Supabase origin,
+  protected responses and OAuth callback are no-store. Hosted startup rejects
+  external-write automation flags and invalid callback origins.
+- Session initialization and sign-out, error recovery and onboarding callback
+  status races improved. A synthetic hosted browser run before the environment
+  restart passed OTP failure/retry, session restore and logout; no real
+  OAuth or live Supabase authentication is certified.
+- 64 API tests and 13 staging harness tests passed again after reconstruction
+  in the persistent checkout. Real loopback HTTP against fake Supabase verified
+  session revocation for A without affecting B, readiness 200→503→200,
+  liveness during dependency failure and normal SIGTERM exit.
+- Explicit exact one-origin temporary staging option added. No payment or
+  infrastructure provisioned; readiness, project identity, commit and separate
+  mutation consent remain mandatory.
+- Initial website sweep across 138 page/theme states found 160 rule/page
+  instances in four categories. Fixed search name, code scroll keyboard
+  accessibility, demo progress semantics and docs contrast. The pre-restart
+  corrected sweep verified zero findings in all 69 dark-mode states; full
+  post-restart sweep is required before claiming all combinations pass.
+- Live OAuth, two genuine staging users, hosted backup/restore and monitoring
+  remain HOLD. No workflow activation.

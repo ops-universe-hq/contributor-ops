@@ -269,7 +269,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 function Workspace() {
-  const { isSupabaseEnabled, signOut } = useAuth();
+  const { isSupabaseEnabled, signOut, authError } = useAuth();
   const [githubConnected, setGithubConnected] = useState(false);
   const usernameMatch =
     typeof window !== "undefined" ? window.location.pathname.match(/^\/u\/([^/]+)$/) : null;
@@ -863,6 +863,7 @@ function Workspace() {
               <BrandLogo theme={theme} compact />
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
               {isSupabaseEnabled && <button type="button" onClick={() => void signOut()}>Sign out</button>}
+              {authError && <p role="alert">{authError}</p>}
             </div>
 
             <div className="sidebar-intro">

@@ -66,6 +66,7 @@ function mockStagingFetch({ leak = false, escalate = false, denyCleanup = false,
       });
     }
     if (path === "/api/health") return json(200, { status: "ok" });
+    if (path === "/api/ready") return json(200, { ready: true });
     if (path === "/api/meta") return json(200, { mode: "hosted", releaseCommit: wrongBuild ? "c".repeat(40) : "b".repeat(40), hostedWritesEnabled: false, supabaseProjectRef: wrongProject ? "c".repeat(20) : "a".repeat(20), enabledFeatures: [] });
     if (path === "/api/pricing") return json(200, []);
     if (path.startsWith("/api/public/")) return json(404, { message: "Not found" });
@@ -100,7 +101,7 @@ test("public acceptance never mutates real data or fetches user tokens", async (
   const mock = mockStagingFetch();
   const result = await runStagingAcceptance(safe, mock.fetcher);
   assert.equal(result.mode, "public");
-  assert.equal(result.passed, 13);
+  assert.equal(result.passed, 14);
   assert.ok(result.notVerified.some(x => x.includes("OAuth")));
   assert.ok(mock.calls.every(x => x.method === "GET" ||
     x.path === "/api/waitlist" || x.path === "/api/github/complete" ||
@@ -180,4 +181,32 @@ test("staging acceptance cannot attest an unrelated Supabase backend project", a
     () => runStagingAcceptance(safe, mock.fetcher),
     /Staging build identity or hosted GitHub write-safety metadata mismatch/,
   );
+});
+
+test("temporary tunnel acceptance requires an explicitly attested exact single origin", () => {
+  const origin = "https://random-issued-host.tunnel.example";
+  const env = { ...safe, STAGING_API_URL: origin, STAGING_WEB_URL: origin,
+    STAGING_APPROVED_DOMAIN: "random-issued-host.tunnel.example",
+    STAGING_TEMPORARY_ORIGIN: origin,
+    STAGING_TEMPORARY_ORIGIN_ACK: "I_CONTROL_THIS_EXACT_DISPOSABLE_HTTPS_ORIGIN" };
+  assert.equal(validateStagingConfig(env).api, origin);
+  for (const change of [
+    { STAGING_TEMPORARY_ORIGIN_ACK: "" },
+    { STAGING_TEMPORARY_ORIGIN: "" },
+    { STAGING_APPROVED_DOMAIN: "tunnel.example" },
+    { STAGING_WEB_URL: "https://other.tunnel.example" },
+    { STAGING_API_URL: "http://random-issued-host.tunnel.example" },
+    { STAGING_TEMPORARY_ORIGIN: "https://random-issued-host.tunnel.example/wrong" },
+  ]) assert.throws(() => validateStagingConfig({ ...env, ...change }), /./);
+});
+
+test("staging acceptance refuses an unavailable or falsely healthy database before using tokens", async () => {
+  for (const [status, ready] of [[503, false], [200, false]]) {
+    const mock = mockStagingFetch();
+    const fetcher = (input, opts) => new URL(input).pathname === "/api/ready"
+      ? Promise.resolve(new Response(JSON.stringify({ ready }), { status }))
+      : mock.fetcher(input, opts);
+    await assert.rejects(() => runStagingAcceptance(safe, fetcher), /readiness|expected HTTP 200/);
+    assert.ok(mock.calls.every(x => x.user === null));
+  }
 });

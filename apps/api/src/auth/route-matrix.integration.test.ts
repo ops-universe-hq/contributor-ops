@@ -61,6 +61,7 @@ test("demo mode keeps public endpoints accessible and uses local-only identity",
     for (const endpoint of ["/api/health", "/api/ready", "/api/pricing", "/api/meta", "/api/launch-offer", "/api/control-mode", "/api/billing", "/api/portfolio", "/api/github/status", "/api/waitlist/stats"]) {
       const response = await fetch(api.url + endpoint);
       assert.equal(response.status, 200, endpoint);
+      assert.ok(response.headers.get("content-security-policy")?.split(";").includes("connect-src 'self'"));
     }
     assert.equal((await fetch(api.url + "/api/create-planning-issue", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
@@ -118,6 +119,7 @@ test("Supabase mode returns public health/pricing but rejects anonymous and inva
     assert.equal(missingCompletion.status, 401, "OAuth completion requires an authenticated bearer identity");
     const invalidCallback = await fetch(api.url + "/api/github/callback?code=fake", { redirect: "manual" });
     assert.equal(invalidCallback.status, 400, await invalidCallback.text());
+    assert.equal(invalidCallback.headers.get("cache-control"), "no-store");
   } finally {
     api.stop();
   }

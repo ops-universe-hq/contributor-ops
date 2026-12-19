@@ -10,8 +10,9 @@ import { pathToFileURL } from "node:url";
 const STAGING_HOST = /(^|[.-])(staging|stage|preview)([.-]|$)/i;
 const STAGING_ACK = "I_CONFIRM_ISOLATED_CONTRIBUTOROPS_STAGING";
 const MUTATION_ACK = "ALLOW_TEMPORARY_TEST_CONTROL_MODE_ONLY";
+const TEMPORARY_ACK = "I_CONTROL_THIS_EXACT_DISPOSABLE_HTTPS_ORIGIN";
 
-function parseSecureOrigin(value, name) {
+function parseSecureOrigin(value, name, requireStagingName = true) {
   if (!value) throw new Error(`Missing ${name}`);
   let url;
   try { url = new URL(value); } catch { throw new Error(`${name} must be an HTTPS origin`); }
@@ -19,7 +20,7 @@ function parseSecureOrigin(value, name) {
       url.pathname !== "/" || url.search || url.hash || url.port) {
     throw new Error(`${name} must be a bare public HTTPS origin with no credentials, path, query or custom port`);
   }
-  if (!STAGING_HOST.test(url.hostname)) {
+  if (requireStagingName && !STAGING_HOST.test(url.hostname)) {
     throw new Error(`${name} host must explicitly identify staging or preview (production domains are rejected)`);
   }
   return url.origin;
@@ -29,8 +30,18 @@ export function validateStagingConfig(env = process.env) {
   if (env.STAGING_ATTESTATION !== STAGING_ACK) {
     throw new Error("Owner staging attestation is required before any network request");
   }
-  const api = parseSecureOrigin(env.STAGING_API_URL, "STAGING_API_URL");
-  const web = parseSecureOrigin(env.STAGING_WEB_URL, "STAGING_WEB_URL");
+  const temporary = Boolean(env.STAGING_TEMPORARY_ORIGIN || env.STAGING_TEMPORARY_ORIGIN_ACK);
+  if (temporary && env.STAGING_TEMPORARY_ORIGIN_ACK !== TEMPORARY_ACK) {
+    throw new Error("Exact temporary origin control attestation required");
+  }
+  const api = parseSecureOrigin(env.STAGING_API_URL, "STAGING_API_URL", !temporary);
+  const web = parseSecureOrigin(env.STAGING_WEB_URL, "STAGING_WEB_URL", !temporary);
+  if (temporary) {
+    const exact = parseSecureOrigin(env.STAGING_TEMPORARY_ORIGIN, "STAGING_TEMPORARY_ORIGIN", false);
+    if (api !== exact || web !== exact || env.STAGING_APPROVED_DOMAIN !== new URL(exact).hostname) {
+      throw new Error("Temporary staging requires the exact same API/web origin and exact approved hostname");
+    }
+  }
   // Only send staging bearer tokens to hosts under an explicitly approved
   // owner-controlled DNS suffix. A hostname containing "staging" alone is
   // not sufficient: api.staging.attacker.example would otherwise qualify.
@@ -90,6 +101,8 @@ export async function runPublicChecks(config, fetcher = fetch) {
   const checks = [];
   const health = await check(fetcher, checks, config.api, "/api/health", 200);
   if (!health || typeof health !== "object") throw new Error("Health route did not return JSON");
+  const readiness = await check(fetcher, checks, config.api, "/api/ready", 200);
+  if (readiness?.ready !== true) throw new Error("Staging database readiness did not pass");
   const pricing = await check(fetcher, checks, config.api, "/api/pricing", 200);
   if (!Array.isArray(pricing)) throw new Error("Pricing route did not return an array");
   const meta = await check(fetcher, checks, config.api, "/api/meta", 200);

@@ -219,7 +219,7 @@ export function InteractiveDemo() {
 					))}
 				</div>
 
-				<div className="demo-progress" aria-label={`Step ${stepIndex + 1} of ${STEPS.length}`}>
+				<div className="demo-progress" role="progressbar" aria-label="Contribution workflow progress" aria-valuemin={0} aria-valuemax={STEPS.length} aria-valuenow={stepIndex + 1} aria-valuetext={`Step ${stepIndex + 1} of ${STEPS.length}`}>
 					<div className="demo-progress-bar" style={{ width: `${progress}%` }} />
 				</div>
 

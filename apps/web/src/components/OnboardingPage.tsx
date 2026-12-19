@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiClient } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { OnboardingStep } from "./OnboardingStep";
 
 interface OnboardingStatus {
@@ -13,6 +14,7 @@ interface OnboardingPageProps {
 }
 
 export function OnboardingPage({ onComplete }: OnboardingPageProps) {
+  const { signOut, authError } = useAuth();
   const [status, setStatus] = useState<OnboardingStatus>({
     githubConnected: false,
     safetyModeSet: false,
@@ -21,12 +23,17 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
   const [loading, setLoading] = useState(true);
   const [activeStep, setActiveStep] = useState(1);
   const [connectError, setConnectError] = useState("");
+  const [connecting, setConnecting] = useState(false);
   const oauthCompletionStarted = useRef(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    if (oauthCompletionStarted.current || params.has("github_code") || params.has("github_state")) return;
+    let active = true;
     apiClient
       .getOnboardingStatus()
       .then((s) => {
+        if (!active) return;
         setStatus(s);
         // Jump to first incomplete step
         if (!s.githubConnected) setActiveStep(1);
@@ -36,7 +43,8 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
       .catch(() => {
         // Non-fatal — user can continue
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   // GitHub returns to the browser, then the current authenticated Supabase
@@ -45,7 +53,7 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
     const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
     const code = params.get("github_code");
     const state = params.get("github_state");
-    if (!code && !state) return;
+    if (!params.has("github_code") && !params.has("github_state")) return;
     if (oauthCompletionStarted.current) return;
     oauthCompletionStarted.current = true;
 
@@ -53,6 +61,7 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
     window.history.replaceState({}, "", window.location.pathname + "#/onboarding");
     if (!code || !state) {
       setConnectError("Incomplete GitHub OAuth response. Please restart the connection.");
+      setLoading(false);
       return;
     }
 
@@ -65,17 +74,20 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
       })
       .catch((error: unknown) => {
         setConnectError(error instanceof Error ? error.message : "GitHub connection failed. Please retry.");
-      });
+      }).finally(() => setLoading(false));
   }, []);
 
   const handleConnectGithub = async () => {
     setConnectError("");
+    setConnecting(true);
     try {
       const { authorizationUrl } = await apiClient.beginGithubConnect();
       if (!authorizationUrl.startsWith("https://github.com/login/oauth/authorize?")) throw new Error("Invalid authorization destination");
       window.location.assign(authorizationUrl);
     } catch (error) {
       setConnectError(error instanceof Error ? error.message : "Unable to start GitHub connection.");
+    } finally {
+      setConnecting(false);
     }
   };
 
@@ -106,6 +118,8 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
   return (
     <div className="onboarding-page">
       <div className="onboarding-header-block">
+        <button type="button" className="ghost-button" onClick={() => void signOut()}>Sign out</button>
+        {authError && <p role="alert">{authError}</p>}
         <p className="eyebrow">Welcome to ContributorOps</p>
         <h1>Let's set up your workspace</h1>
         <p className="onboarding-subtitle-text">
@@ -125,8 +139,8 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
             <p className="step-success-msg">✓ GitHub connected</p>
           ) : (
             <div className="step-action">
-              <button type="button" className="primary-button" onClick={handleConnectGithub}>
-                Connect GitHub
+              <button type="button" className="primary-button" onClick={handleConnectGithub} disabled={connecting}>
+                {connecting ? "Connecting…" : "Connect GitHub"}
               </button>
               {connectError ? <p className="step-note" role="alert">{connectError}</p> : null}
               <p className="step-note">
