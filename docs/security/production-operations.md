@@ -57,3 +57,28 @@ is not equivalent to a WCAG audit or hosted account acceptance.
 These are implementation and operator procedures, not evidence of a deployed
 monitoring service, an exercised hosted rollback or a successful backup restore.
 All three still require actual staging acceptance before release.
+
+### Additional browser checks (local, optional)
+
+Install Playwright and axe-core separately from the committed dependencies,
+or use existing installations. For the built site served at a loopback URL:
+
+- `node scripts/site-accessibility-acceptance.cjs` scans the 23 public route
+  states in both modes and all three palettes.
+- `SITE_ACCEPTANCE_DOCS=1 node scripts/site-accessibility-acceptance.cjs`
+  scans the documentation overview and eight articles and tests heading links.
+- `node scripts/auth-browser-acceptance.cjs` builds the workspace against a
+  synthetic loopback identity service, launches the compiled local API and
+  exercises OTP denial/retry and sign-out. Run in a clean checkout without
+  local Vite environment files, after compiling the API. It does not use real
+  credentials or contact GitHub or Supabase.
+
+Use `PLAYWRIGHT_MODULE`, `AXE_MODULE`, `CHROMIUM_PATH`, and
+`SITE_ACCEPTANCE_URL` to specify local tooling if needed. Automated axe results
+do not replace manual keyboard/screen-reader or actual hosted OAuth acceptance.
+
+Run `npm run test:ops` for offline staging/health probe regressions. Run
+`node scripts/health-probe.mjs http://127.0.0.1:8787` for a single manual
+liveness/readiness check (or use the approved staging HTTPS origin). It reports
+HTTP statuses, latency and success only and exits nonzero on failure. It does
+not schedule requests, transmit credentials or configure paid monitoring.

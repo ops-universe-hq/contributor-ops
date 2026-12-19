@@ -107,3 +107,30 @@ Do not re-enable Actions, scheduled jobs, GitHub writes or payment features.
   post-restart sweep is required before claiming all combinations pass.
 - Live OAuth, two genuine staging users, hosted backup/restore and monitoring
   remain HOLD. No workflow activation.
+
+### Post-restart browser and local operations acceptance (2026-12-20 IST)
+
+- Restored checkout: API 64/64 and staging harness 13/13 passed. All
+  three TypeScript/build gates, public site quality 76/76 and growth 21/21
+  passed. Public site functional browser sweep 75/75.
+- Public route axe sweep: 138 scans (23 routes including not-found, six
+  mode/palette combinations), zero detected WCAG 2/2.1 A/AA violations.
+  Additional documentation sweep initially found code contrast and scrolling
+  defects; corrected code colors, keyboard focus and hash-router heading
+  links, restored Architecture sidebar entry and handled inline-code headings.
+  Final docs sweep: 54 scans (overview plus eight articles, six combinations),
+  zero detected violations; all TOC targets resolved, heading click/reload
+  focus verified in each theme. 192 total scan executions, with six overlapping
+  overview states; not manual WCAG certification.
+- Actual compiled demo browser flow: 11/11, zero page errors, no violations on
+  the four scanned states. Synthetic hosted auth browser flow: 5/5 checks,
+  zero page errors; OTP refusal/retry and session restore/sign-out against a
+  loopback mock, not live OAuth.
+- Added credential-free manual health probe with three passing self-tests.
+  Local compiled demo probe returned HTTP 200 on /api/health and /api/ready.
+  Operational and staging harness tests: 16/16. No continuous monitoring
+  service installed or scheduled.
+- Reproducible scripts: scripts/site-accessibility-acceptance.cjs,
+  scripts/auth-browser-acceptance.cjs and scripts/health-probe.mjs.
+  All external services blocked during browser acceptance; no paid resources,
+  live account authentication, external writes or workflow activation.

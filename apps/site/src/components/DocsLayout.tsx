@@ -7,7 +7,7 @@ interface DocsLayoutProps {
 	children: ReactNode;
 }
 
-const CATEGORIES = ["Product", "Developer Setup", "Trust & Safety", "Business"] as const;
+const CATEGORIES = ["Product", "Architecture", "Developer Setup", "Trust & Safety", "Business"] as const;
 
 function MenuIcon() {
 	return (

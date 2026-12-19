@@ -13,6 +13,7 @@
     "hourly": "npm run hourly --workspace @contributorops/api",
     "start": "npm run start --workspace @contributorops/api",
     "test:api": "npm run test --workspace @contributorops/api",
+    "test:ops": "node --test scripts/health-probe.test.mjs scripts/staging-acceptance.test.mjs",
     "security:audit:runtime": "npm audit --omit=dev --audit-level=high",
     "security:audit": "npm audit --audit-level=high",
     "security:sbom": "npm sbom --sbom-format cyclonedx",

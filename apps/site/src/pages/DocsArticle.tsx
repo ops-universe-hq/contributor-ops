@@ -1,4 +1,5 @@
-import { useParams, Link } from "react-router-dom";
+import { isValidElement, useEffect, type ReactNode } from "react";
+import { useParams, Link, useLocation } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
@@ -8,17 +9,21 @@ import { docs, getDocBySlug, extractHeadings, headingId } from "../data/docs";
 // ---------------------------------------------------------------------------
 // Heading component factory — adds stable id for TOC anchor links
 // ---------------------------------------------------------------------------
+function headingText(node: ReactNode): string {
+    if (typeof node === "string" || typeof node === "number") return String(node);
+    if (Array.isArray(node)) return node.map(headingText).join("");
+    if (isValidElement<{ children?: ReactNode }>(node)) return headingText(node.props.children);
+    return "";
+}
 function makeHeading(Tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
 	return function HeadingComponent({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-		const text = Array.isArray(children)
-			? children.map((c) => (typeof c === "string" ? c : "")).join("")
-			: String(children ?? "");
+		const text = headingText(children);
 		const id = headingId(text);
 		return (
-			<Tag id={id} {...props}>
-				<a className="docs-heading-anchor" href={`#${id}`} aria-hidden="true" tabIndex={-1}>
+			<Tag id={id} tabIndex={-1} {...props}>
+				<Link className="docs-heading-anchor" to={{ hash: `#${id}` }} aria-hidden="true" tabIndex={-1}>
 					#
-				</a>
+				</Link>
 				{children}
 			</Tag>
 		);
@@ -36,6 +41,7 @@ const mdComponents: Components = {
 	// External links → new tab; internal links → stay in app
 	a({ href, children, ...props }) {
 		const isExternal = href?.startsWith("http");
+        if (href?.startsWith("#")) return <Link to={{ hash: href }}>{children}</Link>;
 		if (isExternal) {
 			return (
 				<a href={href} target="_blank" rel="noreferrer" {...props}>
@@ -52,7 +58,7 @@ const mdComponents: Components = {
 	// Code blocks
 	pre({ children, ...props }) {
 		return (
-			<pre className="docs-code-block" {...props}>
+			<pre className="docs-code-block" tabIndex={0} {...props}>
 				{children}
 			</pre>
 		);
@@ -75,7 +81,7 @@ const mdComponents: Components = {
 	// Tables
 	table({ children, ...props }) {
 		return (
-			<div className="docs-table-wrap">
+			<div className="docs-table-wrap" tabIndex={0} role="region" aria-label="Documentation table">
 				<table className="docs-table" {...props}>
 					{children}
 				</table>
@@ -120,6 +126,16 @@ function DocsNotFound() {
 export function DocsArticle() {
 	const { slug } = useParams<{ slug: string }>();
 	const doc = getDocBySlug(slug ?? "");
+    const { hash } = useLocation();
+    useEffect(() => {
+        if (!hash || !doc) return;
+        let id: string;
+        try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
+        const heading = document.getElementById(id);
+        if (!heading || !heading.closest(".docs-markdown")) return;
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: "start", behavior: "instant" });
+    }, [doc, hash]);
 
 	if (!doc) return <DocsNotFound />;
 
@@ -182,13 +198,13 @@ export function DocsArticle() {
 						<p className="docs-toc-label">On this page</p>
 						<nav>
 							{headings.map((h) => (
-								<a
+								<Link
 									key={`${h.id}-${h.level}`}
-									href={`#${h.id}`}
+									to={{ hash: `#${h.id}` }}
 									className={`docs-toc-link docs-toc-h${h.level}`}
 								>
 									{h.text}
-								</a>
+								</Link>
 							))}
 						</nav>
 					</aside>
