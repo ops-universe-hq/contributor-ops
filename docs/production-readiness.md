@@ -37,7 +37,9 @@ The designated ContributorOps Staging project was restored on 2026-12-19 and con
 Local tests don't prove real OAuth, RLS through the deployed Supabase API, or
 live GitHub connectivity. Review the current commit's Actions results separately. Local validation: 64 API tests, 13 staging-harness self-tests, all three TypeScript checks/builds, site and growth checks, runtime npm audit (zero reported vulnerabilities). The previous P0 commit completed GitHub CI, PostgreSQL contract, CodeQL and Pages before Actions were disabled. Do not trigger further workflows. Local route splitting reduced the main minified JavaScript entry from about 600 kB to 315.65 kB; the public-route smoke sweep passed 75 checks. The public site automated accessibility sweep passed 138 route/theme scans plus 54 documentation scans (six overlapping overview states), and four demo workspace states were scanned with zero detected violations. Keyboard-driven Chromium checks and simulated-mobile Lighthouse local acceptance are documented in the dated [local performance and keyboard evidence](./security/production-readiness-evidence-20261220.md). Manual assistive-technology accessibility, real-device/deployed performance, and deployment acceptance remain separate gates. A manual health probe and its three self-tests are available; hosted monitoring and backup/restore remain HOLD.
 
-1. Confirm all CI, PostgreSQL 16 migration contracts (001–005), Pages, dependency
+A further API-only table-access migration and a successful disposable PostgreSQL cold backup/restore rehearsal are documented in [local recovery and database-access evidence](./security/production-readiness-recovery-20261220.md). The new migration is **pending hosted application**; actual hosted backup/rollback capability must still be verified. The release stays HOLD.
+
+1. Confirm all CI, PostgreSQL 16 migration contracts (001–005 and API-only access), Pages, dependency
    and code-scanning checks for the release commit.
 2. Confirm dedicated staging project identity, schema migration history, advisor
    results and restricted grants. No changes against unrelated projects.
