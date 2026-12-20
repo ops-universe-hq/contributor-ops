@@ -5,3 +5,10 @@
   font-size: 1rem;
   color: var(--text);
 }
+
+/* A lazy route must not temporarily expose the footer and then push it
+   below the fold when its content resolves. Keep the fallback in flow. */
+.route-loading[role="status"] {
+  min-height: 100vh;
+  min-height: 100svh;
+}

@@ -82,3 +82,23 @@ Run `npm run test:ops` for offline staging/health probe regressions. Run
 liveness/readiness check (or use the approved staging HTTPS origin). It reports
 HTTP statuses, latency and success only and exits nonzero on failure. It does
 not schedule requests, transmit credentials or configure paid monitoring.
+
+### Keyboard and local performance acceptance
+
+With the same local preview, run
+`node scripts/site-keyboard-acceptance.cjs`. This exercises skip-link focus,
+appearance controls, search dialog focus cycling (including no results),
+and mobile navigation open/select/Escape at three viewport sizes.
+
+For performance, install Lighthouse 12.8.2 outside the repository (or use an
+existing installation); set `LIGHTHOUSE_CLI` to its absolute
+`lighthouse/cli/index.js` path and `CHROME_PATH` to a local Chromium binary.
+Run `node scripts/site-lighthouse-local.mjs` with the loopback preview URL in
+`SITE_ACCEPTANCE_URL`. The runner reads routes and thresholds from
+`lighthouserc.json`, uses simulated mobile throttling, blocks HTTPS requests,
+rejects non-local network responses (records blocked HTTPS attempts only),
+and reports scores and key timing metrics.
+It removes temporary reports, does not upload results or invoke LHCI/GitHub
+Actions, and fails if any route misses the configured score thresholds.
+This measures the local build, not deployed Pages performance, real mobile
+hardware, or real-world user Core Web Vitals.

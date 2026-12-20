@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ArrowUpRight, BookOpen, Command, GitBranch, Check, Menu, Monitor, Moon, Search, Sun, X } from "lucide-react";
 import { useTheme, type Palette, type ThemeChoice } from "../context/ThemeContext";
@@ -42,6 +42,7 @@ export function Navbar() {
   const searchInput = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
   const themeSwitcher = useRef<HTMLDivElement>(null);
   const themeButton = useRef<HTMLButtonElement>(null);
 
@@ -76,6 +77,30 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [menuOpen, themeOpen]);
 
+  // On mobile, navigation precedes its toggle in DOM order. Explicitly move
+  // focus into the newly visible links instead of tabbing into the page.
+  useEffect(() => {
+    if (menuOpen) navigation.current?.querySelector<HTMLElement>("a[href]")?.focus();
+  }, [menuOpen]);
+
+  function selectNavigation() {
+    if (menuOpen) document.getElementById("main-content")?.focus();
+    setMenuOpen(false);
+  }
+
+  function containSearchFocus(event: ReactKeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== "Tab") return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), a[href]"))
+      .filter(element => element.getClientRects().length > 0);
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault(); first.focus();
+    }
+  }
+
   useEffect(() => {
     if (!themeOpen) return;
     const outside = (event: PointerEvent) => {
@@ -100,12 +125,12 @@ export function Navbar() {
     <header className="universe-header">
       <div className="universe-nav">
         <Link to="/" className="universe-brand" aria-label="ContributorOps home"><BrandLogo /></Link>
-        <nav id="site-navigation" className={`universe-links${menuOpen ? " is-open" : ""}`} aria-label="Primary navigation">
+        <nav ref={navigation} id="site-navigation" className={`universe-links${menuOpen ? " is-open" : ""}`} aria-label="Primary navigation">
           {PRIMARY.map(({ to, label }) => (
-            <NavLink key={to} to={to} end={to === "/"} onClick={() => setMenuOpen(false)} className={({ isActive }) => `universe-nav-link${isActive ? " is-active" : ""}`}>{label}</NavLink>
+            <NavLink key={to} to={to} end={to === "/"} onClick={selectNavigation} className={({ isActive }) => `universe-nav-link${isActive ? " is-active" : ""}`}>{label}</NavLink>
           ))}
-          <NavLink to="/showcase" className="universe-more-link" onClick={() => setMenuOpen(false)}>Engineering showcase</NavLink>
-          <NavLink to="/quality" className="universe-more-link" onClick={() => setMenuOpen(false)}>Quality gates</NavLink>
+          <NavLink to="/showcase" className="universe-more-link" onClick={selectNavigation}>Engineering showcase</NavLink>
+          <NavLink to="/quality" className="universe-more-link" onClick={selectNavigation}>Quality gates</NavLink>
         </nav>
         <div className="universe-controls">
           <button type="button" className="universe-search-button" onClick={openSearch} aria-label="Search K shortcut" aria-keyshortcuts="Control+K Meta+K">
@@ -149,7 +174,7 @@ export function Navbar() {
           </button>
         </div>
       </div>
-      <dialog ref={dialog} className="universe-search-dialog" aria-labelledby="universe-search-heading" onClose={() => trigger.current?.focus()} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <dialog ref={dialog} className="universe-search-dialog" aria-labelledby="universe-search-heading" onKeyDown={containSearchFocus} onClose={() => trigger.current?.focus()} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
         <div className="universe-search-inner">
           <div className="universe-search-top"><h2 id="universe-search-heading">Search ContributorOps</h2><button type="button" className="universe-icon-button" onClick={() => dialog.current?.close()} aria-label="Close search"><X size={20} aria-hidden="true" /></button></div>
           <label className="universe-search-input"><Search size={19} aria-hidden="true" /><input ref={searchInput} value={query} onChange={event => setQuery(event.target.value)} placeholder="Try quickstart, approvals, docs…" aria-label="Search pages" /></label>
