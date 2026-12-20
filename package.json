@@ -28,6 +28,6 @@
     "ci": "npm ci && npm run test:api && node --test scripts/staging-acceptance.test.mjs && npm run build:all && node scripts/site-quality.mjs && npm run growth:quality"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.1.0"
   }
 }
