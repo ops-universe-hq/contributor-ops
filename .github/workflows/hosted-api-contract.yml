@@ -32,7 +32,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 3s --health-retries 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Apply all committed migrations to disposable PostgreSQL
         run: |
           DB="$(docker ps --filter ancestor=postgres:16 --format '{{.ID}}' | head -1)"

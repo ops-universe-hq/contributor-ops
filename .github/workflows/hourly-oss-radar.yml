@@ -26,7 +26,7 @@ jobs:
       FORK_POLL_INTERVAL_MS: '1500'
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:

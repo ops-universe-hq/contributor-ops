@@ -22,7 +22,7 @@ jobs:
       # A planning issue in this repository is an explicit opt-in with a valid custom PAT.
       # Interactive external writes and the standing exact-patch queue are separately authorized.
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node
         uses: actions/setup-node@v7
