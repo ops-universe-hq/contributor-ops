@@ -102,3 +102,21 @@ It removes temporary reports, does not upload results or invoke LHCI/GitHub
 Actions, and fails if any route misses the configured score thresholds.
 This measures the local build, not deployed Pages performance, real mobile
 hardware, or real-world user Core Web Vitals.
+
+### Disposable PostgreSQL recovery and privilege acceptance (local only)
+
+Use a non-root execution account with a PostgreSQL 16 distribution installed
+locally, the `pg` Node driver installed outside the repository, and `tar`.
+Set `POSTGRES_BIN` to the absolute directory containing `postgres`,
+`initdb` and `pg_ctl`, and `PG_MODULE` to the absolute installed `pg`
+module path. Run `node scripts/postgres-recovery-local.mjs`. When required
+by the local binary distribution, configure its library path before running.
+The script creates two isolated disposable local database directories and a
+loopback-only listener with an ephemeral password, demonstrates the unsafe
+baseline, applies all reviewed migrations, verifies role contracts, simulates
+loss of synthetic fixtures, restores an independently extracted cold archive,
+and verifies data and grants. It does not accept a database URL or use hosted
+credentials, upload archives, schedule operations or run Actions. The
+archive checksum and elapsed restore time describe that individual synthetic
+rehearsal, not production RPO/RTO. Never use a live database directory for
+this procedure. Hosted backup and restore still require their own evidence.
