@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 
 const bin = process.env.POSTGRES_BIN;
 const pgModule = process.env.PG_MODULE;
-assert.ok(bin && isAbsolute(bin), "POSTGRES_BIN must be an absolute PostgreSQL 16 bin directory");
+assert.ok(bin && isAbsolute(bin), "POSTGRES_BIN must be an absolute PostgreSQL 16 or 17 bin directory");
 assert.ok(pgModule && isAbsolute(pgModule), "PG_MODULE must be the absolute path of an installed pg module");
 const { Client } = createRequire(import.meta.url)(pgModule);
 const root = mkdtempSync(join(tmpdir(), "contributorops-recovery-"));
@@ -30,7 +30,7 @@ const exec = (file, args) => execFileSync(file, args, {env, stdio:"pipe", timeou
 const pg = (file, args) => exec(join(bin, file), args);
 const sqlFile = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const version = pg("postgres", ["--version"]).toString().trim();
-assert.match(version, /PostgreSQL\) 16\./);
+assert.match(version, /PostgreSQL\) (16|17)\./);
 let active;
 function start(data) {
   assert.ok(!active);
@@ -58,6 +58,21 @@ const state = async c => (await c.query(`
         (SELECT count(*)::int FROM public.approval_requests WHERE status='executed') executed,
         (SELECT count(*)::int FROM public.oauth_accounts) oauth_accounts
 `)).rows[0];
+// Capture effective table rights and policy definitions to prove that a failed
+// or deliberately aborted rollout has not partially changed authorization.
+const aclSnapshot = async c => (await c.query(`
+  SELECT c.relname, r.rolname, p.priv,
+         has_table_privilege(r.rolname,c.oid,p.priv) AS granted
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  CROSS JOIN (VALUES ('anon'),('authenticated'),('service_role')) r(rolname)
+  CROSS JOIN (VALUES ('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER')) p(priv)
+  WHERE n.nspname='public' AND c.relkind IN ('r','p')
+  ORDER BY c.relname,r.rolname,p.priv
+`)).rows;
+const policySnapshot = async c => (await c.query(
+  "SELECT * FROM pg_policies WHERE schemaname='public' ORDER BY tablename,policyname"
+)).rows;
 const hash = p => createHash("sha256").update(readFileSync(p)).digest("hex");
 try {
   pg("initdb",["-D",source,"--username=postgres","--auth=scram-sha-256","--pwfile="+passwordFile,"--no-locale","--encoding=UTF8"]);
@@ -86,6 +101,22 @@ try {
     } finally { await c.query("ROLLBACK"); }
     // Ensure the new check fails on the unsafe baseline before applying the fix.
     await assert.rejects(c.query(sqlFile(contract)), /retains/);
+    const originalAcl = await aclSnapshot(c);
+    const originalPolicies = await policySnapshot(c);
+    const originalState = await state(c);
+    // Verify the exact migration in a rollback-only transaction. Run just the
+    // grant assertions here; the full contract owns its own role transaction.
+    const grantChecks = sqlFile(contract).split("\nBEGIN;")[0];
+    assert.notEqual(grantChecks,sqlFile(contract));
+    await c.query("BEGIN");
+    try {
+      await c.query(sqlFile(migration));
+      await c.query(grantChecks);
+    } finally { await c.query("ROLLBACK"); }
+    assert.deepEqual(await aclSnapshot(c),originalAcl);
+    assert.deepEqual(await policySnapshot(c),originalPolicies);
+    assert.deepEqual(await state(c),originalState);
+    await assert.rejects(c.query(sqlFile(contract)), /retains/);
     await c.query(sqlFile(migration));
     for (const file of contracts) await c.query(sqlFile(file));
     expected = await state(c);
@@ -113,7 +144,7 @@ try {
     assert.deepEqual(await state(c),expected);
   });
   stop();
-  console.log(JSON.stringify({version,baselineApprovalMutationReproduced:true,unsafeBaselineContractRejected:true,allLegacyTableGrantsSeeded:true,migrationContractsPassed:true,
+  console.log(JSON.stringify({version,baselineApprovalMutationReproduced:true,unsafeBaselineContractRejected:true,allLegacyTableGrantsSeeded:true,rollbackAclPoliciesAndDataVerified:true,migrationContractsPassed:true,
     restoredStateVerified:true,restoredGrantContractsPassed:true,archiveBytes:bytes,archiveSha256:checksum,
     restoreMs:Date.now()-restoreStart,fixtureUsers:expected.users,scope:"local synthetic physical backup only"},null,2));
 } finally {

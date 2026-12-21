@@ -105,7 +105,7 @@ hardware, or real-world user Core Web Vitals.
 
 ### Disposable PostgreSQL recovery and privilege acceptance (local only)
 
-Use a non-root execution account with a PostgreSQL 16 distribution installed
+Use a non-root execution account with a PostgreSQL 16 or 17 distribution installed
 locally, the `pg` Node driver installed outside the repository, and `tar`.
 Set `POSTGRES_BIN` to the absolute directory containing `postgres`,
 `initdb` and `pg_ctl`, and `PG_MODULE` to the absolute installed `pg`
@@ -113,7 +113,8 @@ module path. Run `node scripts/postgres-recovery-local.mjs`. When required
 by the local binary distribution, configure its library path before running.
 The script creates two isolated disposable local database directories and a
 loopback-only listener with an ephemeral password, demonstrates the unsafe
-baseline, applies all reviewed migrations, verifies role contracts, simulates
+baseline, rehearses migration rollback and checks ACLs, policy definitions
+and synthetic data, then applies all reviewed migrations, verifies role contracts, simulates
 loss of synthetic fixtures, restores an independently extracted cold archive,
 and verifies data and grants. It does not accept a database URL or use hosted
 credentials, upload archives, schedule operations or run Actions. The
