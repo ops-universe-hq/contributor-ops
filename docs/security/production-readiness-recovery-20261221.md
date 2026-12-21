@@ -110,3 +110,22 @@ not establish hosted backup/restore availability, deployed artifact rollback,
 real OAuth, live tenant isolation or operational monitoring. The hosted
 migration remains gated on the existing project's backup and recovery
 prerequisite. GitHub Actions was not enabled or triggered.
+
+
+## Owner-assisted dashboard inspection — 21 December 2026
+
+The owner signed in to the designated project's dashboard. Actual project
+overview identified ContributorOps Staging and last migration
+`005_revoke_client_truncate`. The Backups page explicitly reported that
+the Free plan excludes project backups; the overview showed no backups.
+No plan upgrade or new project was requested or performed. The dashboard
+overview displayed Unhealthy while the management connector reported
+ACTIVE_HEALTHY. Do not treat either as proof of deployed API readiness.
+
+The official [backup documentation](https://supabase.com/docs/guides/platform/backups)
+recommends self-managed logical exports for free projects.
+The [owner-assisted free backup procedure](./staging-free-backup.md) is
+the next prerequisite; a dump and isolated restore receipt must exist
+before the pending hosted access migration. No secret or actual backup
+has been read, exported, or restored in this inspection. Hosted release
+remains HOLD.
