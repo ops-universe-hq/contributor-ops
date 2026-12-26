@@ -1,0 +1,12 @@
+{
+  "name": "contributor-ops",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./apps/site/dist",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    { "pattern": "contributor-ops.ankit-parekh.dev", "custom_domain": true }
+  ]
+}
